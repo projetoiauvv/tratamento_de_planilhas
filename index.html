@@ -64,6 +64,13 @@
         </div>
         <div id="custom-columns"></div>
       </div>
+      <div class="label-options">
+        <label><input type="checkbox" id="include-label" aria-controls="label-field" /> Adicionar etiqueta</label>
+        <div id="label-field" class="hidden">
+          <label for="label-text">Texto da etiqueta</label>
+          <input type="text" id="label-text" disabled />
+        </div>
+      </div>
       <div class="treatment-rules">
         <strong>Tratamentos feitos no site:</strong>
         <ul>
@@ -78,13 +85,6 @@
     <section id="step-preview" class="card hidden">
       <h2><span class="step-num">4</span> Pré-visualizar no site</h2>
       <p class="subtitle">Confira as primeiras linhas já tratadas antes de baixar a planilha.</p>
-      <div class="label-options">
-        <label><input type="checkbox" id="include-label" aria-controls="label-field" /> Adicionar etiqueta</label>
-        <div id="label-field" class="hidden">
-          <label for="label-text">Texto da etiqueta</label>
-          <input type="text" id="label-text" disabled />
-        </div>
-      </div>
       <button type="button" id="preview-btn" class="secondary-btn">Ver prévia tratada</button>
       <div id="preview-area" class="preview-area hidden"></div>
     </section>
