@@ -246,6 +246,9 @@ input[type="text"].invalid { border-color: var(--req); }
 .message.error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
 .message.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
 
+.label-options { margin-bottom: 1rem; }
+#label-field { margin-top: 0.5rem; }
+
 .hidden { display: none !important; }
 
 .dark-spinner {

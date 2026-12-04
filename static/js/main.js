@@ -14,12 +14,23 @@
   const mapRows = document.getElementById("map-rows");
   const customColumns = document.getElementById("custom-columns");
   const addCustomColumnBtn = document.getElementById("add-custom-column");
+  const includeLabel = document.getElementById("include-label");
+  const labelField = document.getElementById("label-field");
+  const labelText = document.getElementById("label-text");
   const previewBtn = document.getElementById("preview-btn");
   const previewArea = document.getElementById("preview-area");
   const processBtn = document.getElementById("process-btn");
   const messageEl = document.getElementById("message");
 
   let state = { fileId: null, columns: [], mode: getSelectedMode() };
+
+  includeLabel.addEventListener("change", () => {
+    labelField.classList.toggle("hidden", !includeLabel.checked);
+    labelText.disabled = !includeLabel.checked;
+    resetPreview();
+    if (includeLabel.checked) labelText.focus();
+  });
+  labelText.addEventListener("input", resetPreview);
 
   addCustomColumnBtn.addEventListener("click", () => addCustomColumnRow());
 
@@ -226,8 +237,9 @@
   }
 
   function getPayload() {
+    const etiqueta = includeLabel.checked && labelText.value.trim() ? labelText.value : "";
     if (state.mode === "hubspot") {
-      return { valid: true, payload: { file_id: state.fileId, mode: "hubspot", mapping: {}, setor: "COMERCIAL", setor_outros: "" } };
+      return { valid: true, payload: { file_id: state.fileId, mode: "hubspot", mapping: {}, setor: "COMERCIAL", setor_outros: "", etiqueta } };
     }
 
     const selects = mapRows.querySelectorAll("select");
@@ -266,6 +278,7 @@
 
     const custom = [];
     const reserved = ["Nome", "Sobrenome", "Whatsapp", "Setor", "curso_aluno", "E-mail"];
+    if (etiqueta) reserved.push("Etiqueta");
     customColumns.querySelectorAll(".custom-column-row").forEach((row) => {
       const source = row.querySelector(".custom-source");
       const name = row.querySelector(".custom-name");
@@ -285,7 +298,7 @@
       valid = false;
     }
 
-    return { valid, payload: { file_id: state.fileId, mode: state.mode, mapping, setor, setor_outros: setorOutros, custom_columns: custom } };
+    return { valid, payload: { file_id: state.fileId, mode: state.mode, mapping, setor, setor_outros: setorOutros, custom_columns: custom, etiqueta } };
   }
 
   function resetPreview() {
