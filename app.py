@@ -13,6 +13,8 @@ import io
 import os
 import uuid
 
+import pandas as pd
+
 from flask import (
     Flask,
     jsonify,
@@ -167,6 +169,25 @@ def _validate_payload(data: dict):
     return stored_path, mapping, setor, custom_columns, None
 
 
+def _prepare_result(data, stored_path, mapping, setor, custom_columns):
+    df = read_table(stored_path)
+    result = (
+        process_hubspot_dataframe(df)
+        if data.get("mode") == "hubspot"
+        else process_dataframe(df, mapping, setor, custom_columns)
+    )
+    etiqueta = data.get("etiqueta", "")
+    if not isinstance(etiqueta, str):
+        raise ValueError("O texto da etiqueta deve ser válido.")
+    if etiqueta.strip():
+        if "Etiqueta" in result.columns:
+            raise ValueError("O nome de coluna 'Etiqueta' já está em uso.")
+        result["Etiqueta"] = etiqueta
+
+    populated = result.apply(lambda column: column.fillna("").astype(str).str.strip().ne("").any())
+    return result.loc[:, populated]
+
+
 @app.route("/preview", methods=["POST"])
 def preview():
     """Mostra no site uma prévia da planilha já tratada."""
@@ -176,11 +197,7 @@ def preview():
         return jsonify({"error": error}), 400
 
     try:
-        df = read_table(stored_path)
-        mode = data.get("mode", "padrao")
-        result = process_hubspot_dataframe(df) if mode == "hubspot" else process_dataframe(
-            df, mapping, setor, custom_columns
-        )
+        result = _prepare_result(data, stored_path, mapping, setor, custom_columns)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Erro ao pré-visualizar: {exc}"}), 400
 
@@ -203,16 +220,20 @@ def process():
         return jsonify({"error": error}), 400
 
     try:
-        df = read_table(stored_path)
-        mode = data.get("mode", "padrao")
-        result = process_hubspot_dataframe(df) if mode == "hubspot" else process_dataframe(
-            df, mapping, setor, custom_columns
-        )
+        result = _prepare_result(data, stored_path, mapping, setor, custom_columns)
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Erro ao processar: {exc}"}), 400
 
     output = io.BytesIO()
-    result.to_excel(output, index=False, engine="openpyxl")
+    if isinstance(data.get("etiqueta"), str) and data["etiqueta"].strip() and "Etiqueta" in result.columns:
+        with pd.ExcelWriter(output, engine="openpyxl") as writer:
+            result.to_excel(writer, index=False)
+            sheet = writer.sheets["Sheet1"]
+            column = result.columns.get_loc("Etiqueta") + 1
+            for row in range(2, len(result) + 2):
+                sheet.cell(row=row, column=column).data_type = "s"
+    else:
+        result.to_excel(output, index=False, engine="openpyxl")
     output.seek(0)
 
     # Limpeza do arquivo temporário após o processamento.

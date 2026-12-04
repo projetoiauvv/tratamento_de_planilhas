@@ -33,12 +33,23 @@
   const mapRows = document.getElementById("map-rows");
   const customColumns = document.getElementById("custom-columns");
   const addCustomColumnBtn = document.getElementById("add-custom-column");
+  const includeLabel = document.getElementById("include-label");
+  const labelField = document.getElementById("label-field");
+  const labelText = document.getElementById("label-text");
   const previewBtn = document.getElementById("preview-btn");
   const previewArea = document.getElementById("preview-area");
   const processBtn = document.getElementById("process-btn");
   const messageEl = document.getElementById("message");
 
   let state = { filename: "", columns: [], rows: [], mode: getSelectedMode() };
+
+  includeLabel.addEventListener("change", () => {
+    labelField.classList.toggle("hidden", !includeLabel.checked);
+    labelText.disabled = !includeLabel.checked;
+    resetPreview();
+    if (includeLabel.checked) labelText.focus();
+  });
+  labelText.addEventListener("input", resetPreview);
 
   addCustomColumnBtn.addEventListener("click", () => addCustomColumnRow());
 
@@ -215,8 +226,9 @@
   }
 
   function getPayload() {
+    const etiqueta = includeLabel.checked && labelText.value.trim() ? labelText.value : "";
     if (state.mode === "hubspot") {
-      return { valid: validateHubspotColumns(true), mapping: {}, setor: "COMERCIAL" };
+      return { valid: validateHubspotColumns(true), mapping: {}, setor: "COMERCIAL", etiqueta };
     }
 
     const selects = mapRows.querySelectorAll("select");
@@ -256,6 +268,7 @@
 
     const custom = [];
     const reserved = ["Nome", "Sobrenome", "Whatsapp", "Setor", "curso_aluno", "E-mail"];
+    if (etiqueta) reserved.push("Etiqueta");
     customColumns.querySelectorAll(".custom-column-row").forEach((row) => {
       const source = row.querySelector(".custom-source");
       const name = row.querySelector(".custom-name");
@@ -275,14 +288,20 @@
       valid = false;
     }
 
-    return { valid, mapping, setor, customColumns: custom };
+    return { valid, mapping, setor, customColumns: custom, etiqueta };
   }
 
-  function processRows(mapping, setor, extraColumns = []) {
-    if (state.mode === "hubspot") {
-      return processHubspotRows();
-    }
+  function processRows({ mapping, setor, customColumns: extraColumns = [], etiqueta }) {
+    const rows = state.mode === "hubspot" ? processHubspotRows() : processMappedRows(mapping, setor, extraColumns);
+    if (etiqueta) rows.forEach((row) => { row.Etiqueta = etiqueta; });
 
+    const columns = Object.keys(rows[0] || {}).filter((column) =>
+      rows.some((row) => String(row[column] ?? "").trim() !== "")
+    );
+    return rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])));
+  }
+
+  function processMappedRows(mapping, setor, extraColumns) {
     return state.rows.map((row) => {
       const nomeCompleto = row[mapping.nome_completo];
       const output = {
@@ -335,23 +354,23 @@
 
   previewBtn.addEventListener("click", () => {
     clearMessage();
-    const { valid, mapping, setor, customColumns: extraColumns } = getPayload();
-    if (!valid) {
+    const payload = getPayload();
+    if (!payload.valid) {
       showMessage("Preencha todos os campos obrigatórios (*) para ver a prévia.", "error");
       return;
     }
-    renderPreview(processRows(mapping, setor, extraColumns));
+    renderPreview(processRows(payload));
   });
 
   processBtn.addEventListener("click", () => {
     clearMessage();
-    const { valid, mapping, setor, customColumns: extraColumns } = getPayload();
-    if (!valid) {
+    const payload = getPayload();
+    if (!payload.valid) {
       showMessage("Preencha todos os campos obrigatórios (*).", "error");
       return;
     }
 
-    const processedRows = processRows(mapping, setor, extraColumns);
+    const processedRows = processRows(payload);
     const worksheet = window.XLSX.utils.json_to_sheet(processedRows);
     const workbook = window.XLSX.utils.book_new();
     window.XLSX.utils.book_append_sheet(workbook, worksheet, "Planilha tratada");
@@ -361,9 +380,7 @@
 
   function renderPreview(rows) {
     const previewRows = rows.slice(0, 10);
-    const columns = state.mode === "hubspot"
-      ? ["Nome", "Sobrenome", "WhatsApp number", "Setor", "curso_aluno", "E-mail", "atribuicao", "id_hub"]
-      : Object.keys(rows[0] || {});
+    const columns = Object.keys(rows[0] || {});
     const thead = "<thead><tr>" + columns.map((c) => "<th>" + escapeHtml(c) + "</th>").join("") + "</tr></thead>";
     const tbody = "<tbody>" + previewRows.map((row) => {
       return "<tr>" + columns.map((col) => "<td>" + escapeHtml(row[col]) + "</td>").join("") + "</tr>";
