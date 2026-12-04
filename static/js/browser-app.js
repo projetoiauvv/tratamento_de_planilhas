@@ -130,7 +130,8 @@
 
   function prepareFlowAfterLoad() {
     const isHubspot = state.mode === "hubspot";
-    stepMap.classList.toggle("hidden", isHubspot);
+    stepMap.classList.remove("hidden");
+    stepMap.classList.toggle("hubspot-mode", isHubspot);
     if (isHubspot) {
       mapRows.innerHTML = "";
       customColumns.innerHTML = "";
