@@ -176,16 +176,25 @@ def _prepare_result(data, stored_path, mapping, setor, custom_columns):
         if data.get("mode") == "hubspot"
         else process_dataframe(df, mapping, setor, custom_columns)
     )
-    etiqueta = data.get("etiqueta", "")
+    etiqueta = data.get("labels", data.get("etiqueta", ""))
     if not isinstance(etiqueta, str):
         raise ValueError("O texto da etiqueta deve ser válido.")
-    if etiqueta.strip():
-        if "Etiqueta" in result.columns:
-            raise ValueError("O nome de coluna 'Etiqueta' já está em uso.")
-        result["Etiqueta"] = etiqueta
-
-    populated = result.apply(lambda column: column.fillna("").astype(str).str.strip().ne("").any())
-    return result.loc[:, populated]
+    phone = result["WhatsApp number" if data.get("mode") == "hubspot" else "Whatsapp"]
+    contacts = pd.DataFrame({
+        "name": (result["Nome"] + " " + result["Sobrenome"]).str.strip(),
+        "email": result["E-mail"],
+        "phone_number": phone.map(lambda value: "+" + value if value else ""),
+        "labels": etiqueta if etiqueta.strip() else "",
+        "curso": result["curso_aluno"],
+        "setor": result["Setor"],
+    })
+    if data.get("mode") != "hubspot":
+        for custom in custom_columns or []:
+            column = custom["name"].strip()
+            if column in contacts:
+                raise ValueError(f"O nome de coluna '{column}' já está em uso.")
+            contacts[column] = result[column]
+    return contacts
 
 
 @app.route("/preview", methods=["POST"])
@@ -213,7 +222,7 @@ def preview():
 
 @app.route("/process", methods=["POST"])
 def process():
-    """Aplica o tratamento e devolve a planilha resultante (XLSX)."""
+    """Aplica o tratamento e devolve a planilha resultante (CSV)."""
     data = request.get_json(silent=True) or {}
     stored_path, mapping, setor, custom_columns, error = _validate_payload(data)
     if error:
@@ -224,17 +233,7 @@ def process():
     except Exception as exc:  # noqa: BLE001
         return jsonify({"error": f"Erro ao processar: {exc}"}), 400
 
-    output = io.BytesIO()
-    if isinstance(data.get("etiqueta"), str) and data["etiqueta"].strip() and "Etiqueta" in result.columns:
-        with pd.ExcelWriter(output, engine="openpyxl") as writer:
-            result.to_excel(writer, index=False)
-            sheet = writer.sheets["Sheet1"]
-            column = result.columns.get_loc("Etiqueta") + 1
-            for row in range(2, len(result) + 2):
-                sheet.cell(row=row, column=column).data_type = "s"
-    else:
-        result.to_excel(output, index=False, engine="openpyxl")
-    output.seek(0)
+    output = io.BytesIO(result.to_csv(index=False, lineterminator="\r\n").encode("utf-8"))
 
     # Limpeza do arquivo temporário após o processamento.
     try:
@@ -244,9 +243,9 @@ def process():
 
     return send_file(
         output,
-        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        mimetype="text/csv",
         as_attachment=True,
-        download_name="planilha_tratada.xlsx",
+        download_name="planilha_tratada.csv",
     )
 
 

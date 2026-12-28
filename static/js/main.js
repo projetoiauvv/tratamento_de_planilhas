@@ -278,8 +278,7 @@
     });
 
     const custom = [];
-    const reserved = ["Nome", "Sobrenome", "Whatsapp", "Setor", "curso_aluno", "E-mail"];
-    if (etiqueta) reserved.push("Etiqueta");
+    const reserved = ["Nome", "Sobrenome", "Whatsapp", "Setor", "curso_aluno", "E-mail", "name", "email", "phone_number", "labels", "curso", "setor"];
     customColumns.querySelectorAll(".custom-column-row").forEach((row) => {
       const source = row.querySelector(".custom-source");
       const name = row.querySelector(".custom-name");
@@ -384,7 +383,7 @@
       }
 
       const blob = await res.blob();
-      downloadBlob(blob, "planilha_tratada.xlsx");
+      downloadBlob(blob, "planilha_tratada.csv");
       showMessage("Planilha tratada gerada com sucesso! O download foi iniciado.", "success");
     } catch (err) {
       showMessage(err.message, "error");
