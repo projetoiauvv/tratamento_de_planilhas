@@ -14,11 +14,10 @@ Aplicativo web para tratamento automático de planilhas. A versão estática em 
   - **e-mail** *(opcional)*.
 - Pré-seleção automática de colunas com nomes parecidos.
 - Pré-visualização no site das primeiras linhas já tratadas antes do download.
-- Saída padrão em `.xlsx` com as colunas: `Nome`, `Sobrenome`, `Whatsapp`, `Setor`,
-  `curso_aluno`, `E-mail`.
-- A base padrão permite copiar colunas adicionais do arquivo e definir livremente
-  o nome de cada uma na planilha tratada.
-- Saída HubSpot em `.xlsx` também inclui `atribuicao` e `id_hub`, usando `Proprietário do negócio` e `Negócio ID` como origem.
+- Ambas as bases geram CSV em UTF-8 separado por vírgulas, com cabeçalho
+  `name,email,phone_number,labels,curso,setor`. Nome e sobrenome ficam juntos.
+  O telefone inclui +55. Campos sem valor permanecem vazios.
+- A base padrão permite acrescentar colunas personalizadas ao final.
 
 ## Regras de tratamento
 
@@ -47,7 +46,7 @@ Sobrenome = PRI.MAIÚSCULA(ARRUMAR(DIREITA(C2;NÚM.CARACT(C2)-PROCURAR(" ";C2)))
 
 ### Base de dados HubSpot
 
-Quando a opção **Base de dados HubSpot** é escolhida, não há mapeamento manual. O app espera as colunas fixas `Nome`, `Sobrenome`, `Número de telefone`, `E-mail`, `Nome do Curso`, `Proprietário do negócio` e `Negócio ID`. O setor é sempre gravado como `COMERCIAL`, `Número de telefone` recebe o mesmo tratamento de Whatsapp e sai como `WhatsApp number`, `Nome do Curso` sai como `curso_aluno`, `Proprietário do negócio` sai como `atribuicao`, e `Negócio ID` sai como `id_hub`.
+Quando a opção **Base de dados HubSpot** é escolhida, não há mapeamento manual. O app espera as colunas fixas `Nome`, `Sobrenome`, `Número de telefone`, `E-mail`, `Nome do Curso`, `Proprietário do negócio` e `Negócio ID`. O setor é sempre gravado como `COMERCIAL`.
 
 ### Setores
 

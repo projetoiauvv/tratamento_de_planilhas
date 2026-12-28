@@ -157,3 +157,25 @@ if __name__ == "__main__":
                 failures += 1
                 print(f"FAIL {name}: {e}")
     sys.exit(1 if failures else 0)
+
+
+def test_csv_download_matches_preview(tmp_path, monkeypatch):
+    import csv
+    import app
+
+    monkeypatch.setattr(app, "UPLOAD_DIR", str(tmp_path))
+    (tmp_path / "sample.csv").write_text(
+        "nome,fone,mail\nJoão Santos,+5527999990002,joao@example.com\n", encoding="utf-8"
+    )
+    client = app.app.test_client()
+    payload = dict(file_id="sample", setor="COMERCIAL", labels="A,B",
+                   mapping=dict(nome_completo="nome", whatsapp="fone", email="mail"))
+    preview = client.post("/preview", json=payload).get_json()
+    response = client.post("/process", json=payload)
+    assert response.mimetype == "text/csv", preview
+    rows = list(csv.reader(response.data.decode().splitlines()))
+    assert rows == [preview["columns"], *preview["rows"]]
+    assert rows == [
+        ["name", "email", "phone_number", "labels", "curso", "setor"],
+        ["João Santos", "joao@example.com", "+5527999990002", "A,B", "", "COMERCIAL"],
+    ]

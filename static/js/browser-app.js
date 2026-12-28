@@ -268,8 +268,7 @@
     });
 
     const custom = [];
-    const reserved = ["Nome", "Sobrenome", "Whatsapp", "Setor", "curso_aluno", "E-mail"];
-    if (etiqueta) reserved.push("Etiqueta");
+    const reserved = ["Nome", "Sobrenome", "Whatsapp", "Setor", "curso_aluno", "E-mail", "name", "email", "phone_number", "labels", "curso", "setor"];
     customColumns.querySelectorAll(".custom-column-row").forEach((row) => {
       const source = row.querySelector(".custom-source");
       const name = row.querySelector(".custom-name");
@@ -294,12 +293,18 @@
 
   function processRows({ mapping, setor, customColumns: extraColumns = [], etiqueta }) {
     const rows = state.mode === "hubspot" ? processHubspotRows() : processMappedRows(mapping, setor, extraColumns);
-    if (etiqueta) rows.forEach((row) => { row.Etiqueta = etiqueta; });
-
-    const columns = Object.keys(rows[0] || {}).filter((column) =>
-      rows.some((row) => String(row[column] ?? "").trim() !== "")
-    );
-    return rows.map((row) => Object.fromEntries(columns.map((column) => [column, row[column]])));
+    return rows.map((row) => {
+      const phone = row.Whatsapp ?? row["WhatsApp number"];
+      return {
+        name: [row.Nome, row.Sobrenome].join(" ").trim(),
+        email: row["E-mail"],
+        phone_number: phone ? "+" + phone : "",
+        labels: etiqueta || "",
+        curso: row.curso_aluno,
+        setor: row.Setor,
+        ...Object.fromEntries(extraColumns.map(({ name }) => [name, row[name]])),
+      };
+    });
   }
 
   function processMappedRows(mapping, setor, extraColumns) {
@@ -373,9 +378,12 @@
 
     const processedRows = processRows(payload);
     const worksheet = window.XLSX.utils.json_to_sheet(processedRows);
-    const workbook = window.XLSX.utils.book_new();
-    window.XLSX.utils.book_append_sheet(workbook, worksheet, "Planilha tratada");
-    window.XLSX.writeFile(workbook, "planilha_tratada.xlsx");
+    const csv = window.XLSX.utils.sheet_to_csv(worksheet, { FS: ",", RS: "\r\n" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    link.download = "planilha_tratada.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     showMessage("Planilha tratada gerada com sucesso! O download foi iniciado.", "success");
   });
 
